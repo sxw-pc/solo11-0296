@@ -1,0 +1,3 @@
+[
+  {"kind": "checkpoint_attestation", "id": "app-42", "rev": 2, "body": {"side": "application", "at": 37, "session": "stream-1", "generation": 1, "cohort": "blue", "offset": 42, "digest": "3caf51ab1e8901a403bc03746d879082d0accd857f0d433168126b423194d7d0"}}
+]

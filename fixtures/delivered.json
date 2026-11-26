@@ -1,0 +1,3 @@
+[
+  {"kind": "request_observation", "id": "request-delivery", "rev": 1, "body": {"request": "request-1", "cohort": "green", "generation": 2, "at": 49, "offset": 42, "digest": "eb3f8ab68b3d2f8a8b2f95f6ba149f22fdfca258b3bbadffd28b35cd6ab256d4", "state": "delivered"}}
+]

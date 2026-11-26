@@ -1,0 +1,4 @@
+[
+  {"kind": "checkpoint_attestation", "id": "app-42", "rev": 3, "body": {"side": "application", "at": 37, "session": "stream-1", "generation": 1, "cohort": "blue", "offset": 42, "digest": "eb3f8ab68b3d2f8a8b2f95f6ba149f22fdfca258b3bbadffd28b35cd6ab256d4"}},
+  {"kind": "resume_activation", "id": "activate-1", "rev": 1, "body": {"session": "stream-1", "claim": "transfer-1", "client": "reader-7", "at": 47}}
+]
