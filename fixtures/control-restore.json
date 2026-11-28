@@ -1,0 +1,1 @@
+{"snapshot":{"revision":4,"items":{"feed":{"type":"route","pool":"store"}}},"changes":[{"revision":5,"key":"store","item":{"type":"pool","members":["east"]}}],"restore_revision":5}

@@ -39,3 +39,7 @@ python -B -m ingress_drain --db manual.sqlite disposition request-1 move-1 45 --
 原请求日志独立区分已提交、已送达、回滚和未知。联合裁决时，新组必须在激活时已获放行；续接游标须覆盖提交时点与提交游标，同游标须匹配摘要。原组业务回执必须发生在旧代仍有权限时。新组可按同一提交凭证确认送达，不能用它创造原请求的提交。已提交但无交付证明的请求在宽限结束时保留 `committed_delivery_unknown`，未知的变更请求保留 `commitment_unknown`。终局回滚或声明可重放的请求可在目标具备资格后重试。
 
 `resume` 与 `drain` 都须同时得到会话协定和交接计划授权。样例在时点 45 已有游标 42 的恢复准备。`resume` 返回 `offer_resume`，`drain` 返回 `keep_source`。更正应用摘要后，续接建议挂起。拿到更正与后续激活后，第 2 会话代接续已提交的结果，第 2 代送达回执可最终完成原请求。CLI 只作裁决和证据封存。
+
+## Control-plane state recovery
+
+`python -B -m control_recovery restore fixtures/control-restore.json` reconstructs a namespace revision and resolves route-to-pool references. The `reconcile` command plans actions for synthetic ingress resources identified by both name and instance ID. See `tests/test_control_recovery.py` for examples.
