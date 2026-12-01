@@ -1,3 +1,4 @@
+from . import capacity
 from .fields import choices, number, one_of, ordered, shape, text
 
 
@@ -43,6 +44,24 @@ def listener(view, cohort, at):
     return {'state': current, 'effective_at': first, 'evidence': proof}
 
 
+def capacity_gate(view, row, at):
+    """Return an exclusion reason if a capacity contract cannot be honored.
+
+    Cohorts without a capacity contract are unaffected (legacy inputs).  A
+    cohort that has lost room for its own promised load after a placement
+    revision (new concurrent admission or scale-down) stops admitting new
+    connections; already activated commitments keep their reserved capacity.
+    """
+    if capacity.effective_profile(view, row['id'], row['generation'], at) is None:
+        return None
+    report = capacity.cohort_report(view, row['id'], at)
+    if report['fault_model_disputed'] or report['occupancy_disputes'] \
+            or not all(report['within_limits'].values()) \
+            or any(not d['honored'] for d in report['commitments']):
+        return 'capacity_overcommitted'
+    return None
+
+
 def place(view, app, region, protocol, at):
     cohorts = list(view.entries('listener_cohort', app=app, region=region))
     plans = list(view.entries('handover_plan', app=app, region=region))
@@ -59,6 +78,8 @@ def place(view, app, region, protocol, at):
         if state == 'ready' and incoming and (len(incoming) != 1
                                                or not handover(view, incoming[0]['id'], at)['target_available']):
             state = 'target_gated'
+        if state == 'ready':
+            state = capacity_gate(view, row, at) or state
         if state == 'ready':
             valid.append(row)
         else:

@@ -1,4 +1,4 @@
-from . import commitment, disposition, placement, sessions
+from . import capacity, commitment, disposition, placement, sessions
 
 VALIDATORS = {
     'session_agreement': sessions.agreement, 'checkpoint_attestation': sessions.checkpoint,
@@ -6,12 +6,15 @@ VALIDATORS = {
     'resume_activation': sessions.activation, 'listener_cohort': placement.cohort,
     'listener_event': placement.listener_event, 'handover_plan': placement.plan,
     'stream_request': commitment.request, 'request_observation': commitment.observation,
+    'capacity_profile': capacity.profile, 'stream_occupancy': capacity.occupancy,
+    'migration_footprint': capacity.footprint, 'fault_scenario': capacity.fault_scenario,
+    'source_release': capacity.source_release,
 }
 
 OPERATIONS = {
     'session': (sessions.inspect, 1), 'placement': (placement.place, 3),
     'handover': (placement.handover, 1), 'request': (commitment.examine, 1),
-    'disposition': (disposition.decide, 2),
+    'disposition': (disposition.decide, 2), 'capacity': (capacity.cohort_report, 1),
 }
 
 

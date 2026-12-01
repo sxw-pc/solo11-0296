@@ -38,7 +38,8 @@ def parser():
     commands.add_parser('demo')
     commands.add_parser('audit')
     inputs = {'session': ('session',), 'placement': ('app', 'region', 'protocol'),
-              'handover': ('handover',), 'request': ('request',), 'disposition': ('request', 'handover')}
+              'handover': ('handover',), 'request': ('request',), 'disposition': ('request', 'handover'),
+              'capacity': ('cohort',)}
     for op, names in inputs.items():
         cmd = commands.add_parser(op)
         cmd.set_defaults(inputs=names)

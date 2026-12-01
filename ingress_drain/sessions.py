@@ -1,3 +1,4 @@
+from . import capacity
 from .fields import choices, number, one_of, shape, text
 
 
@@ -55,6 +56,22 @@ def frontier(rows, cohort, generation, opened, at, age):
 
 def matches(record, other):
     return all(record[key] == other[key] for key in ('offset', 'digest'))
+
+
+# Capacity verdicts that still leave the migration waiting rather than
+# overturning an already proven restore receipt.
+_CAPACITY_PENDING = {'prepare_denied', 'shared_backup_unproven',
+                     'commitment_revised_awaiting', 'source_release_pending',
+                     'capacity_need_undeclared'}
+
+
+def capacity_verdict(view, candidate, at):
+    """Recompute the dual-resource commitment for one migration at query time."""
+    profile = capacity.effective_profile(view, candidate['target'],
+                                         candidate['to_generation'], at)
+    if profile is None:
+        return None  # No capacity contract: legacy input stays fully compatible.
+    return capacity.evaluate_claim(view, candidate['id'], at)
 
 
 def prepare(claim, spec, origin, checkpoints, restores, at):
@@ -115,11 +132,29 @@ def inspect(view, session, at):
         confirmed = [r for r in activations if r['claim'] == candidate['id']]
         when = min((r['at'] for r in confirmed), default=at)
         prepare_result = prepare(candidate, spec, active, checkpoints, restores, when)
+        # Before activation the commitment is judged at the prepare/restore
+        # boundary.  Once activation evidence exists it must be re-judged at the
+        # query time: a later placement revision cannot be grandfathered by an
+        # older commitment.
+        commitment = capacity_verdict(view, candidate, at if confirmed else when)
         if not confirmed:
-            return {**report, 'state': prepare_result['state'], 'prepared': prepare_result}
+            if (prepare_result['state'] == 'resume_prepared' and commitment is not None
+                    and commitment['state'] in _CAPACITY_PENDING):
+                return {**report, 'state': 'resume_capacity_pending',
+                        'prepared': prepare_result, 'capacity': commitment}
+            return {**report, 'state': prepare_result['state'],
+                    'prepared': prepare_result,
+                    **({'capacity': commitment} if commitment else {})}
         if (prepare_result['state'] != 'resume_prepared'
                 or any(r['client'] != spec['client'] or r['at'] < prepare_result['restored_at'] for r in confirmed)):
             return {**report, 'state': 'activation_disputed', 'prepared': prepare_result}
+        if commitment is not None and commitment['state'] in _CAPACITY_PENDING:
+            # A placement revision (new admission or scale-down) after prepare
+            # means the old proof cannot carry through to activation: wait for
+            # a commitment that is still honorable at this exact time.
+            return {**report, 'state': 'activation_capacity_pending',
+                    'prepared': prepare_result, 'capacity': commitment}
         history.append({**prepare_result, 'activated_at': when,
-                        'activation_evidence': {r['id']: r['rev'] for r in confirmed}})
+                        'activation_evidence': {r['id']: r['rev'] for r in confirmed},
+                        **({'capacity': commitment} if commitment else {})})
         active = {'cohort': candidate['target'], 'generation': candidate['to_generation'], 'since': when}

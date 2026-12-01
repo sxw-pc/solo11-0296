@@ -71,7 +71,14 @@ def decide(view, request, key, at, route='resume'):
     if session['state'] in ('claim_disputed', 'activation_disputed') or not on_source:
         return {**result, 'state': 'continuity_disputed'}
     if route == 'drain':
+        # Draining keeps the source connection and never reserves target
+        # capacity, so the dual-resource commitment does not gate it.
         return {**result, 'state': 'keep_source' if move['source_available'] else 'await_grace_disposition'}
+    if session['state'] in ('resume_capacity_pending', 'activation_capacity_pending'):
+        # The restore evidence is proven but the dual-resource commitment is
+        # not currently honorable: wait for a still-honorable commitment.
+        return {**result, 'state': 'await_capacity_commitment',
+                'capacity': session['capacity']}
     prepared = session.get('prepared')
     if (target and prepared and prepared['state'] == 'resume_prepared'
             and same_move(prepared, journal, move, at) and 'commit' in journal and covers(prepared, journal['commit'])):
