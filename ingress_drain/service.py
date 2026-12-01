@@ -5,6 +5,7 @@ VALIDATORS = {
     'resume_claim': sessions.claim, 'restore_receipt': sessions.restore,
     'resume_activation': sessions.activation, 'listener_cohort': placement.cohort,
     'listener_event': placement.listener_event, 'handover_plan': placement.plan,
+    'listener_pool': placement.pool,
     'stream_request': commitment.request, 'request_observation': commitment.observation,
 }
 

@@ -10,7 +10,7 @@ def fingerprint(value, key):
 def agreement(body):
     shape(body, app=text, client=text, protocol=text, cohort=text, generation=number(1), opened=number(),
           checkpoint_age=number(1), routes=choices)
-    if set(body['routes']) - {'resume', 'drain'}:
+    if set(body['routes']) - {'resume', 'drain', 'migrate'}:
         raise ValueError('unsupported negotiated route')
 
 
@@ -88,10 +88,11 @@ def prepare(claim, spec, origin, checkpoints, restores, at):
     return {**base, 'state': 'resume_prepared'}
 
 
-def inspect(view, session, at):
+def inspect(view, session, at, enforce=True, _visiting=frozenset()):
     spec = view.get('session_agreement', session)
     if not spec or spec['opened'] > at:
         return {'state': 'session_missing'}
+    enforce = enforce and session not in _visiting
     checkpoints = list(view.entries('checkpoint_attestation', session=session))
     claims = [r for r in view.entries('resume_claim', session=session) if r['at'] <= at]
     restores = list(view.entries('restore_receipt', session=session))
@@ -120,6 +121,24 @@ def inspect(view, session, at):
         if (prepare_result['state'] != 'resume_prepared'
                 or any(r['client'] != spec['client'] or r['at'] < prepare_result['restored_at'] for r in confirmed)):
             return {**report, 'state': 'activation_disputed', 'prepared': prepare_result}
+        # Governance is re-read at the activation instant, never carried over from
+        # the suggestion: current pool grant, member capacity and load all apply.
+        if enforce:
+            from .evidence import View
+            from .placement import activation_check
+            # Judge governance as of the receipt that carries this activation:
+            # a withdrawal or new pool revision recorded later must neither
+            # authorize nor rewrite a move that already entered evidence.
+            seen_at = max((view.receipt('resume_activation', r['id'], r['rev']) for r in confirmed),
+                          default=view.cutoff)
+            historic = view if seen_at == view.cutoff else View(view.db, seen_at)
+            gate = activation_check(historic, spec, candidate, when, active, _visiting | {session})
+            if gate['state'] not in ('pool_activation_ready', 'no_pool'):
+                return {**report, 'state': 'activation_disputed', 'prepared': prepare_result,
+                        'activation_gate': gate}
+        else:
+            gate = {}
         history.append({**prepare_result, 'activated_at': when,
-                        'activation_evidence': {r['id']: r['rev'] for r in confirmed}})
+                        'activation_evidence': {r['id']: r['rev'] for r in confirmed},
+                        'pool_activation': gate.get('pool')})
         active = {'cohort': candidate['target'], 'generation': candidate['to_generation'], 'since': when}

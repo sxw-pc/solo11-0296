@@ -14,8 +14,8 @@ python -B -m unittest discover -s tests -v
 
 | 命令 | 持久化对象 | 可核对结果 |
 | --- | --- | --- |
-| `session SESSION AT` | `session_agreement`, `checkpoint_attestation`, `resume_claim`, `restore_receipt`, `resume_activation` | 当前会话代、双边共同游标、续接准备、激活与代际履历 |
-| `placement APP REGION PROTOCOL AT` | `listener_cohort`, `listener_event` | 可接新连接的监听群组及同优先级争议 |
+| `session SESSION AT` | `session_agreement`, `checkpoint_attestation`, `resume_claim`, `restore_receipt`, `resume_activation` | 当前会话代、双边共同游标、续接准备、激活、代际履历及激活时的池授权复核 |
+| `placement APP REGION PROTOCOL AT` | `listener_cohort`, `listener_event`, `listener_pool` | 可接新连接的监听群组、同优先级争议、池内稳定键分流、最少重连与主动平衡方案 |
 | `handover PLAN AT` | 监听群组与观测、`handover_plan` | 核对源入口是否仍能排在途流及目标何时可接入 |
 | `request REQUEST AT` | `stream_request`, `request_observation` | 原代请求的提交、送达、回滚与争议 |
 | `disposition REQUEST PLAN AT --route ROUTE` | 上述实体与封存裁决 | 切换建议、继续源连接、续接取回、重试或结果未明 |
@@ -33,6 +33,12 @@ python -B -m ingress_drain --db manual.sqlite disposition request-1 move-1 45 --
 ## 业务证据
 
 监听群组与会话各有独立代际轴。群组按区域与协议给新连接放置，再按优先级及监听代选取。旧组 `fenced` 后停止接新连接，已有连接可在宽限内继续。新组须等到旧组有围栏证据且本组已就绪。对原组的宽限右边界取群组租期末与交接截止的较早者，该时点本身已无源权限。
+
+`listener_pool` 声明一组可互相替代的监听群组，并给出每个成员的连接槽上限 `capacity` 与授权路由。只有声明了 `migrate` 的池才启用稳定键分流：同优先级、同代、且全部候选都在池成员内时，先按当前激活归属检查授权与槽位，再以 `sha256(member)` 稳定选择，因此结果与事件写入顺序无关，也不会出现“先哈希再悄悄丢掉超载成员”。池外候选参与的同级并列仍返回 `placement_disputed`；未声明池的普通歧义同样争议。若所有候选都已满，返回 `pool_at_capacity` 并列出每个成员的原因，不隐藏任何成员。
+
+放置结果同时给出 `hosting`（按各会话激活链得到的真实归属）、`minimal`（零重连方案）与 `migration`/`suggestion`（声明 `migrate` 时的一笔真实源到目标重连，含重连责任方）。建议只是建议：尚未激活的会话不会提前释放源槽，也不会先计成目标已在服务。`hosting` 与实际激活才是唯一归属依据。
+
+`listener_pool` 的修订按业务时点生效；撤回或新修订会改变之后激活的授权与容量。激活复核在推进会话代之前重新读取当时的池授权、目标就绪、容量与负载；建议中缓存的结果不会被当作授权。会话一旦真实激活，其履历按激活时点留存，之后的负载变化或新的平衡比例都不能改写。
 
 客户端和应用分别证明同一会话代、同一群组、同一游标和摘要。使用最大双边一致游标，各自最新证明中的较早时间加上会话允许年龄决定过期点。单边领先保留共同游标，摘要争议、双方前进到更新游标或过期会取消未激活的旧准备。目标回执要精确匹配继续的游标与下一会话代。客户端激活才推进会话代，已激活证明按激活时点判定。输入只模拟协议主体出具的可信证明类别，摘要表示持久提交序列前缀。
 

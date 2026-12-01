@@ -120,6 +120,12 @@ class View:
     def get(self, kind, key):
         return next((row for row in self.entries(kind) if row['id'] == key), None)
 
+    def receipt(self, kind, key, rev):
+        row = self.db.execute(
+            f"SELECT receipt FROM {kind} WHERE id = ? AND rev = ? AND receipt <= ?",
+            (key, rev, self.cutoff)).fetchone()
+        return row['receipt'] if row else self.cutoff
+
 
 def read(db, query, dispatch, cutoff=None):
     db.execute("BEGIN")
